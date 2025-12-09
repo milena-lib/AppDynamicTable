@@ -1,12 +1,11 @@
-import { Component, signal } from '@angular/core';
-import { CommonModule, NgIf } from '@angular/common';
+import { Component, signal, effect, ViewChildren, QueryList, ElementRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { MatTableModule } from '@angular/material/table';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { BarcodeService } from '../services/barcode';
-import { HttpClientModule } from '@angular/common/http';
 
-interface ProductRow {
+interface Row {
   barcode: string;
   name: string;
   quantity: number;
@@ -15,67 +14,54 @@ interface ProductRow {
 @Component({
   selector: 'app-barcode-table',
   standalone: true,
-  imports: [CommonModule, NgIf, MatTableModule, MatInputModule, FormsModule, HttpClientModule ],
+  imports: [CommonModule, MatTableModule, MatInputModule, FormsModule],
   templateUrl: './barcode-table.html',
   styleUrl: './barcode-table.scss'
 })
 export class BarcodeTable {
-  rows = signal<ProductRow[]>([
-    { barcode: '', name: '', quantity: 0 },
-  ]);
-
   displayedColumns: string[] = ['barcode', 'name', 'quantity'];
+
+  rows = signal<Row[]>([{ barcode: '', name: '', quantity: 0 }]);
   message = signal('');
+
+  @ViewChildren('barcodeInput') barcodeInputs!: QueryList<ElementRef<HTMLInputElement>>;
 
   constructor(private barcodeService: BarcodeService) {}
 
+  addRow() {
+    this.rows.update(rows => [...rows, { barcode: '', name: '', quantity: 0 }]);
+
+    // פוקוס אחרי שהשורה מתווספת
+    setTimeout(() => {
+      const inputs = this.barcodeInputs?.toArray();
+      inputs?.[inputs.length - 1]?.nativeElement.focus();
+    }, 0);
+  }
 
   onBarcodeInput(barcode: string, index: number) {
-    const currentRows = this.rows();
+    if (!barcode) return;
 
-    const existingIndex = currentRows.findIndex(r => r.barcode === barcode);
-    if (existingIndex !== -1 && existingIndex !== index) {
-      this.message.set('ברקוד כבר קיים!');
+    const isDuplicate = this.rows().some((row, i) => i !== index && row.barcode === barcode);
+    if (isDuplicate) {
+      this.message.set('ברקוד זה כבר קיים בטבלה');
       return;
     }
 
     this.barcodeService.getProductByBarcode(barcode).subscribe({
-      next: (result) => {
-        currentRows[index] = { barcode, name: result.name, quantity: result.quantity };
-        this.rows.set([...currentRows]);
-
-        if (index === currentRows.length - 1) {
-          this.rows.set([...this.rows(), { barcode: '', name: '', quantity: 0 }]);
-        }
-
+      next: (product) => {
+        this.rows.update((rows: Row[]) => {
+          return rows.map((row, i) =>
+            i === index ? { ...row, name: product.name, quantity: product.quantity } : row
+          );
+        });
         this.message.set('');
+        if (index === this.rows().length - 1) {
+          this.addRow();
+        }
       },
       error: () => {
         this.message.set('מוצר לא נמצא');
       }
     });
   }
-
-  //אם תעבור ל־API אמיתי — תחליף את fakeApiCall בשירות HttpClient
-  // fakeApiCall(barcode: string): Promise<ProductRow> {
-  //   return new Promise((resolve, reject) => {
-  //     setTimeout(() => {
-  //       if (barcode === '12345') {
-  //         resolve({
-  //           barcode,
-  //           name: 'קולה 1.5 ליטר',
-  //           quantity: 1,
-  //         });
-  //       } else if (barcode === '67890') {
-  //         resolve({
-  //           barcode,
-  //           name: 'במבה 80 גרם',
-  //           quantity: 1,
-  //         });
-  //       } else {
-  //         reject('לא נמצא');
-  //       }
-  //     }, 500);
-  //   });
-  // }
 }

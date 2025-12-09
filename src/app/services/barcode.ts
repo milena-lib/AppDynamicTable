@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of, delay } from 'rxjs';
 
 // אפשר להגדיר פה את המבנה שה-API מחזיר
 export interface Product {
@@ -16,6 +16,18 @@ export class BarcodeService {
 
   getProductByBarcode(barcode: string): Observable<Product> {
     // החליפי כאן ל-URL של ה-API שלך
-    return this.http.get<Product>(`https://your-api.com/products/${barcode}`);
+    //return this.http.get<Product>(`https://your-api.com/products/${barcode}`);
+
+    // Mock database
+    const mockDatabase: Record<string, Product> = {
+      '123': { name: 'חלב תנובה', quantity: 2 },
+      '456': { name: 'לחם אחיד', quantity: 5 },
+      '789': { name: 'ביצים L', quantity: 12 },
+    };
+
+    const product = mockDatabase[barcode] || null;
+
+    // הדמיית קריאה אמיתית לשרת עם השהייה
+    return of(product).pipe(delay(500));
   }
 }
